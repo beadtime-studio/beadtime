@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>Beadtime</title>
+<meta name="claude:search" content="Beadtime 是串珠圖案設計工具。在格子上逐顆上色，支援織布機編、Peyote、磚編與拼豆，可開關左右鏡像、統計每色珠子數量，並匯出圖片或 PDF。灰綠與米灰的柔和介面，珠子以實體色顯示。A bead pattern maker for loom, peyote, brick stitch and fuse beads.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#566B5F">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Beadtime">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{color-scheme:light dark;--bar:light-dark(#566B5F,#2F3B35);--onbar:#F1EEE4;--bg:light-dark(#E7E4DA,#23261F);--card:light-dark(#F1EFE7,#2E322A);--line:light-dark(#C9C5B6,#474C41);--ink:light-dark(#35392F,#DDDACB);--dim:light-dark(#636656,#A5A797);--sel:light-dark(#566B5F,#8FA698);--onsel:light-dark(#F1EEE4,#1C201A);--brick:light-dark(#8A4B3C,#D0907F);--mat:light-dark(#D3D3D1,#747473)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{touch-action:manipulation;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"PingFang TC","Microsoft JhengHei","Noto Sans TC",sans-serif;display:flex;flex-direction:column;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;-webkit-tap-highlight-color:transparent;border:0;background:none;padding:0}
+:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card)}.btn.p{background:var(--sel);color:var(--onsel);border-color:transparent}.btn.d{color:var(--brick)}.btn:disabled{opacity:.45;cursor:default}
+header{flex:none;background:var(--bar);color:var(--onbar);display:flex;align-items:center;gap:8px;padding:calc(6px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));min-height:56px}
+header button{min-height:44px;padding:0 12px;border-radius:10px;white-space:nowrap}header button:hover{background:#fff2}header .grow{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+#st{font-size:13px;white-space:nowrap;opacity:.95}#st::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:#B9D3A8}#st.off::before{background:#D8D2BF}#st.busy::before{background:#E3C777}#st.warn::before{background:#F0A08C}#st.auth{background:#F1EEE4;color:#35392F;opacity:1;min-height:36px}#st.auth::before{background:#B5402A}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <button id="back" hidden aria-label="回作品列表">‹ 作品</button>
+  <button id="title" class="grow">Beadtime</button>
+  <button id="st" aria-live="polite"></button>
+  <button id="bMk" hidden>製作</button><button id="bAdj" hidden>調整</button><button id="bExp" hidden>匯出</button><button id="bSet">設定</button>
+</header>
+
+<style>
+#lib{flex:1;overflow:auto;padding:20px max(16px,env(safe-area-inset-right)) calc(32px + env(safe-area-inset-bottom))}
+#lib>*{max-width:1120px;margin-inline:auto}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,160px),1fr));gap:16px;margin-top:20px}
+.cardd{background:var(--card);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;position:relative}
+.cardd canvas{width:100%;height:170px;display:block;background:var(--mat)}.cardd .o{text-align:left;flex:1}.cardd b,.cardd small{display:block;padding:0 12px;overflow-wrap:anywhere}.cardd b{padding-top:10px;line-height:1.35}.cardd small{color:var(--dim);font-size:13px;padding-bottom:4px}
+.cardd .acts{display:flex;padding:0 4px 4px}.cardd .acts button{flex:1;min-height:44px;font-size:14px;color:var(--dim)}.cardd .acts button:hover{color:var(--ink)}
+.note{color:var(--dim);font-size:14px}
+</style>
+<main id="lib">
+  <div class="row"><button class="btn p" id="bNew">新增作品</button><button class="btn" id="bPho">照片轉圖</button><button class="btn" id="bImp">匯入備份</button><button class="btn" id="bTrash">垃圾桶</button><input type="file" id="fImp" accept=".json,application/json" hidden><input type="file" id="fPho" accept="image/*" hidden></div>
+  <p class="note" id="libnote"></p>
+  <div id="cards"></div>
+</main>
+
+<style>
+#ed{flex:1;display:grid;grid-template:minmax(0,1fr)/84px minmax(0,1fr) 288px}
+#tools{display:flex;flex-direction:column;gap:4px;padding:10px 8px;overflow:auto}
+#tools button{min-height:50px;border-radius:10px;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.2;border:2px solid transparent}
+#tools button:hover{background:var(--card)}#tools button[aria-pressed=true]{background:var(--sel);color:var(--onsel)}#tools #tMir[aria-pressed=true]{background:none;color:inherit;border-color:var(--brick)}#tools button:disabled{opacity:.35}
+#tools svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#stage{position:relative;overflow:hidden;background:var(--mat);display:flex;flex-direction:column}#cw{flex:1;min-height:0;position:relative}#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#mbar{flex:none;padding:6px 8px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}#mbar>[aria-pressed=true]{background:var(--sel);color:var(--onsel)}#mbar>*{font-size:13px;min-height:36px;padding:0 12px;border-radius:9px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center}
+#zoom{position:absolute;right:8px;bottom:8px;display:flex;flex-direction:column;gap:6px}#zoom button{width:44px;height:44px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:18px}
+#panel{overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px}
+h2{font-size:16px;margin:0}.sw{display:grid;grid-template-columns:repeat(auto-fill,38px);gap:6px}
+.s{width:38px;height:44px;border-radius:9px;border:3px solid transparent;padding:2px;background:none;flex:none}.s canvas{width:100%;height:100%;display:block}.s[aria-pressed=true]{border-color:var(--sel)}
+#stat{list-style:none;margin:0;padding:0;font-size:15px}#stat li{display:flex;align-items:center;gap:8px;padding:3px 0}#stat canvas{width:20px;height:25px;flex:none}#stat span{flex:1}#stat b{font-variant-numeric:tabular-nums}#stat i{font-style:normal;color:var(--dim);width:2em;font-size:13px}
+#mob{display:none}
+#make{display:none}.mk #tools,.mk #panel,.mk #mob{display:none!important}#ed.mk{grid-template:minmax(0,1fr) auto/minmax(0,1fr)}.mk #cv{cursor:pointer}.mk #zl{display:none}
+.mk #make{display:block;padding:12px max(16px,env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom));order:1}#make>*{max-width:900px;margin-inline:auto}
+#mkT{font-size:18px;font-weight:600;flex:1}#mkR{display:flex;flex-wrap:wrap;gap:8px;margin:10px auto;max-height:24dvh;overflow:auto}#mkR span{display:flex;align-items:center;gap:8px;background:var(--card);border-radius:10px;padding:6px 12px 6px 8px;font-size:18px}#mkR canvas{width:22px;height:27px}#mkR b{font-variant-numeric:tabular-nums}
+#mkP{height:6px;border-radius:3px;background:var(--line);overflow:hidden}#mkP i{display:block;height:100%;background:var(--sel)}
+@media(max-width:800px){
+ #ed{grid-template:minmax(0,1fr) auto auto/minmax(0,1fr)}
+ #stage{order:0}#mob{order:1;display:flex;gap:6px;padding:6px 8px 0}#palM{display:flex;gap:2px;overflow-x:auto;flex:1;padding-bottom:4px}#mob>.btn{padding:0 12px;flex:none}
+ #tools{order:2;flex-direction:row;gap:0;padding:2px 4px calc(4px + env(safe-area-inset-bottom));overflow:visible}#tools button{flex:1;font-size:12px;white-space:nowrap;letter-spacing:-.02em}
+ #panel{position:fixed;inset:auto 0 0;max-height:72%;background:var(--bg);border-radius:18px 18px 0 0;box-shadow:0 -4px 30px #0005;padding-bottom:calc(20px + env(safe-area-inset-bottom));z-index:5;visibility:hidden;transform:translateY(100%);transition:transform .2s,visibility .2s}#panel.open{visibility:visible;transform:none}
+ #st{font-size:12px;max-width:45vw;overflow:hidden;text-overflow:ellipsis}.ed #st{font-size:0;max-width:none}.ed #st::before{margin:0}.ed #st.auth{font-size:12px}.ed #st.auth::before{display:none}.ed #bSet{display:none}header button{padding:0 8px}
+}
+@media(min-width:801px){#ed.wide{grid-template:minmax(0,1fr) auto/84px minmax(0,1fr)}.wide #tools{grid-row:1/3}.wide #panel{display:none}.wide #mob{display:flex;gap:10px;padding:6px 10px;grid-column:2}.wide #palM{display:flex;gap:4px;overflow-x:auto;flex:1}}
+</style>
+<main id="ed" hidden>
+  <nav id="tools" aria-label="工具"></nav>
+  <div id="stage"><div id="mbar" hidden></div><div id="cw"><canvas id="cv" aria-label="珠子畫布"></canvas></div>
+    <div id="zoom"><button id="zo" aria-label="縮小">−</button><button id="zi" aria-label="放大">＋</button><button id="zf" aria-label="整張置中" style="font-size:13px">全圖</button><button id="zr" style="font-size:13px">橫放</button><button id="zl" style="font-size:13px">加長</button></div></div>
+  <aside id="panel" aria-label="顏色與統計">
+    <div class="row"><h2 style="flex:1">顏色</h2><button class="btn" id="pClose">收起</button></div>
+    <div class="sw" id="palD"></div>
+    <div id="cur"></div>
+    <div class="row"><button class="btn" id="cNew">新增顏色</button><button class="btn" id="cEdit">編輯</button><button class="btn" id="cSwap">整張換色</button></div>
+    <h2 id="statT">珠子統計</h2>
+    <label class="row note">備用珠子 <input id="spare" type="number" min="0" max="100" inputmode="numeric" style="width:76px;min-height:44px;padding:0 8px;border-radius:9px;border:1px solid var(--line);background:var(--card);font-size:16px"> %</label>
+    <ul id="stat"></ul>
+  </aside>
+  <section id="make" aria-label="逐排製作"><div id="mkP"><i></i></div><div class="row" style="margin-top:8px"><span id="mkT" role="status"></span><label class="ck" style="font-size:14px"><input type="checkbox" id="mkB">來回串</label></div><div id="mkR"></div><div class="row"><button class="btn" id="mkPrev">上一排</button><button class="btn p" id="mkNext" style="flex:1">完成這排</button><button class="btn" id="mkEnd">結束</button></div></section>
+  <div id="mob"><div id="palM"></div><button class="btn" id="pOpen">顏色・統計</button></div>
+</main>
+
+<style>
+dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);padding:20px;width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 32px);overflow:auto}dialog::backdrop{background:#0007}
+dialog h2{font-size:20px;margin-bottom:12px}dialog p{margin:8px 0}.f{display:block;margin:12px 0}.f>span{display:block;font-size:14px;color:var(--dim);margin-bottom:4px}
+.f input:not([type=color]):not([type=checkbox]),.f select{width:100%;min-height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px}.f input[type=color]{width:100%;height:56px;border:1px solid var(--line);border-radius:10px;padding:4px;background:var(--card)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wv{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px;margin:12px 0}.wv label{border:2px solid var(--line);border-radius:12px;padding:8px;text-align:center;font-size:14px;cursor:pointer;background:var(--card)}.wv label:has(:checked){border-color:var(--sel)}.wv label:has(:focus-visible){outline:3px solid var(--brick)}.wv input{position:absolute;opacity:0}.wv canvas{width:72px;height:60px;display:block;margin:0 auto 4px}
+.end{display:flex;justify-content:flex-end;gap:10px;margin-top:18px;flex-wrap:wrap}.ck{display:flex;gap:10px;align-items:center;min-height:44px}.ck input{width:22px;height:22px;accent-color:var(--sel)}
+.pm{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:8px;align-items:center;margin:8px 0}.pm button{width:44px;height:44px;padding:0}
+#toast{position:fixed;left:50%;bottom:calc(140px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2B2F27;color:#F1EEE4;padding:10px 16px;border-radius:12px;z-index:30;max-width:calc(100vw - 32px);font-size:15px}
+#splash,#login{position:fixed;inset:0;z-index:20;background:var(--bar);color:#F1EEE4;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}#splash{cursor:pointer}#splash img,#login img{width:120px;border-radius:26px}#splash p{font-size:24px;margin:0}#login{z-index:10}
+</style>
+<dialog id="dlg"></dialog>
+<div id="login" hidden><img src="icon-192.png" alt=""><b style="font-size:28px">Beadtime</b><button class="btn p" id="gIn" style="background:#F1EEE4;color:#35392F">用 Google 帳號登入</button><p style="margin:0;max-width:22em">作品會存在你自己的 Google 雲端硬碟，只有你看得到。</p><p id="gMsg" role="status"></p></div>
+<div id="splash"><img src="icon-192.png" alt="Beadtime"><p id="hello"></p></div>
+<div id="toast" role="status" hidden></div>
+<script src="config.js"></script><script src="core.js"></script><script src="store.js"></script><script src="app.js"></script>
+</body>
+</html>
